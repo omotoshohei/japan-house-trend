@@ -4,15 +4,34 @@ This directory contains a complete MLIT (Ministry of Land, Infrastructure, Trans
 
 ## 🚀 Quick Start
 
-### Test the System
+Run these commands from the directory containing this README. The live
+commands use the credentials and folder layout in Installation & Setup below.
+
+### Offline test
+
+With `pandas` installed, run the [transformer test](tests/test_data_transformer.py).
+It checks CSV field conversion and filtering with synthetic records in memory.
+
 ```bash
-# Test with limited data (Tokyo only, recent data)
+python -m unittest discover -s tests
+```
+
+### Limited live update
+
+[`update_pipeline.py`](update_pipeline.py) calls MLIT for Tokyo's 2025 quarters.
+It writes the Tokyo CSV and renders bilingual charts for up to three municipalities.
+
+```bash
 python update_pipeline.py
 ```
 
-### Full Production Update
+### Full live update
+
+[`run_full_update.py`](run_full_update.py) prompts for `yes` or `y` before calling
+MLIT for all six prefectures from 2007 through 2025. It writes the CSVs and
+renders bilingual charts for every municipality with valid records.
+
 ```bash
-# Update all 6 prefectures with complete data (2007-2025)
 python run_full_update.py
 ```
 
@@ -21,12 +40,12 @@ python run_full_update.py
 ```
 japan-house-trend/
 ├── README.md                    # This documentation
-├── MLIT_API_INTEGRATION.md     # Technical API documentation
 ├── api_client.py               # MLIT API client with authentication
 ├── data_transformer.py         # JSON to CSV data transformation
 ├── update_pipeline.py          # Main data processing & chart generation pipeline
 ├── run_full_update.py         # Production batch processing script
-├── api_data/                  # Raw API responses (Git ignored)
+├── tests/test_data_transformer.py # Offline transformation test
+├── api_data/                  # Completion reports (Git ignored)
 ├── data/                      # Processed CSV files (Git ignored)
 └── raw_data/                  # Legacy data files (Git ignored)
 ```
@@ -141,6 +160,8 @@ Examples:
 
 ### Generate Charts for All Prefectures
 ```python
+import pandas as pd
+
 from update_pipeline import HouseTrendUpdater
 
 # Initialize the system
@@ -194,24 +215,29 @@ print(f"2025 periods: {df_2025['取引時期'].unique()}")
 
 ### Requirements
 ```bash
-pip install pandas numpy matplotlib japanize-matplotlib requests python-dotenv pillow
+python -m pip install pandas numpy matplotlib japanize-matplotlib requests python-dotenv pillow
 ```
 
 ### Environment Configuration
-Copy `.env.example` to `.env` and fill in your MLIT API key:
-```bash
-cp .env.example .env
+
+For live updates, create a Git-ignored `.env` next to `api_client.py` and fill in
+your MLIT API key.
+
+```dotenv
+Ocp-Apim-Subscription-Key="your_mlit_api_key_here"
 ```
-And set your API key in `.env`:
-`Ocp-Apim-Subscription-Key="your_mlit_api_key_here"`
 
 ### Directory Structure Setup
-Ensure the following directories exist locally (ignored by Git):
-```
-backend/japan-house-trend/api_data/     # API responses (created automatically)
-backend/japan-house-trend/data/         # Processed CSV files (created automatically)
-frontend/img/trend/house/               # Chart output location
-```
+
+For site asset updates, place this checkout at `backend/japan-house-trend/`
+in the site checkout. The updater creates these output directories and may
+overwrite files with matching names.
+
+| Output | Path relative to the script directory |
+| --- | --- |
+| Processed CSVs | `data/<prefecture>_api_processed.csv` |
+| Completion reports | `api_data/completion_report_YYYYMMDD_HHMMSS.json` |
+| Bilingual WebP charts | `../../frontend/img/trend/house/` |
 
 
 ## 🚨 Troubleshooting
@@ -244,23 +270,21 @@ frontend/img/trend/house/               # Chart output location
 
 ## 📝 Data Quality & Validation
 
-### Automated Checks
-- **Data Completeness**: Validates all prefecture data loaded
-- **Year Coverage**: Confirms 2007-2025 range
-- **Chart Generation**: Counts and verifies all output files
-- **Error Tracking**: Comprehensive logging of any failures
+- Review the console output for failed requests and prefectures with no valid records.
+- Compare the years in the generated CSVs with the intended coverage.
+- Review the completion report for totals and captured chart errors. The reported
+  chart count includes empty room-type combinations skipped by the renderer.
 
 ## 🔄 Maintenance
 
 ### Regular Updates
 1. **Quarterly Data Refresh**: When MLIT releases new quarterly data
-2. **Chart Regeneration**: Run full update to incorporate new data
+2. Check the configured year range, then run the full live update.
 3. **Frontend Sync**: Ensure HTML files reflect current data status
 4. **Performance Monitoring**: Track processing times and success rates
 
 ### Quality Assurance
-- Review completion reports in `api_data/` directory
-- Verify chart counts match expected totals for non-empty area/room-type combinations
+- Verify that each non-empty area and room-type combination has the expected WebP files
 - Confirm no stale PNG references remain in frontend HTML
 - Confirm no broken chart references remain after removing cards for missing assets
 - Spot-check chart visual consistency and formatting
@@ -269,12 +293,13 @@ frontend/img/trend/house/               # Chart output location
 ## 📚 Documentation
 
 ### Technical Documentation
-- **`MLIT_API_INTEGRATION.md`**: Complete API integration guide
+- [`api_client.py`](api_client.py) documents the MLIT request and authentication setup.
 - **`README.md`**: This overview and usage guide
 - **Code Comments**: Inline documentation in all Python files
 
 ### Frontend Integration
-Charts are automatically integrated into the website:
+The update writes chart assets. Review the HTML references in the site checkout.
+
 - **Japanese Pages**: `/frontend/trend/house/{prefecture}.html`
 - **English Pages**: `/frontend/en/trend/house/{prefecture}.html`
 - **Modal Display**: Charts open in responsive modal windows
